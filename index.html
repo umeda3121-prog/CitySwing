@@ -504,6 +504,7 @@ function rebuildDeco() {
 const LINE_H = 32;
 const pcache = new Map();
 function pole(i, j) {
+  return false; // でんせんは はいし（てっとう・でんせんは つくらない、ワイヤーも かからない）
   const k = i * 100003 + j;
   let v = pcache.get(k);
   if (v === undefined) {
@@ -1516,7 +1517,7 @@ function hipWorld(s, out) { return body.localToWorld(out.set(s * 0.2, 0.03, 0));
 function attachTo(p, spread) {
   anchor.copy(p);
   A1.copy(p).addScaledVector(spread, 0.9); A2.copy(p).addScaledVector(spread, -0.9);
-  attached = true; grounded = false; ropeT = 0; swingMinY = pos.y; hoverT = 0;
+  attached = true; grounded = false; ropeT = 0; swingMinY = pos.y; hoverT = 0; tapSwingOn = false;
   if (climbing) { climbing = false; climbCD = 0.4; }
   ropeLen = anchor.distanceTo(tmp.copy(pos).addScaledVector(UP, 1)); // ながさの せいげんは なし
   // うった しゅんかんに ぐっと ひっぱって、かならず うごきだす
@@ -1539,7 +1540,7 @@ function travelDir() {
 let aimB = null, aimScanT = 0;
 // しょうじゅんの ほうこうに いちばん ちかい ワイヤーの かけさき（でんせん・ビルの かべ）
 const atC = new T.Vector3(), atD = new T.Vector3(), atQ = new T.Vector3();
-const SWING_MAX = 30; // スイングの ワイヤーの さいだいの ながさ（ながいと じょそうが ながく なる）
+const SWING_MAX = 22; // スイングの ワイヤーの さいだいの ながさ（ながいと じょそうが ながく なる）
 function findAimTarget(dirV, maxAng, minAbove, maxDist) {
   const ad = dirV || aimDir;
   const cam = camera.position, body = tmp3.copy(pos).addScaledVector(UP, 1);
@@ -2062,7 +2063,16 @@ holdBtn('stop', toggleStop);
 
 let lookId = null, lx = 0, ly = 0, downX = 0, downY = 0, downT = 0;
 const gl = renderer.domElement;
-gl.addEventListener('pointerdown', e => { lookId = e.pointerId; lx = downX = e.clientX; ly = downY = e.clientY; downT = performance.now(); gl.setPointerCapture(lookId); });
+// がめんを ながおし（ホールド）すると ストップ。はなすと もとに もどる
+let holdTimer = 0, holdStop = false;
+gl.addEventListener('pointerdown', e => {
+  lookId = e.pointerId; lx = downX = e.clientX; ly = downY = e.clientY; downT = performance.now(); gl.setPointerCapture(lookId);
+  clearTimeout(holdTimer);
+  if (!nearControl(e.clientX, e.clientY)) {
+    const id = e.pointerId;
+    holdTimer = setTimeout(() => { if (lookId === id && Math.hypot(lx - downX, ly - downY) < 12 && !stopped) { startStop(); holdStop = stopped; } }, 320);
+  }
+});
 gl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
   yaw -= (e.clientX - lx) * 0.006;
@@ -2070,9 +2080,12 @@ gl.addEventListener('pointermove', e => {
   lx = e.clientX; ly = e.clientY;
 });
 gl.addEventListener('pointerup', e => {
+  clearTimeout(holdTimer);
+  if (holdStop) { holdStop = false; endStop(); lookId = null; return; }
+  if (e.pointerId === lookId && performance.now() - downT < 280 && Math.hypot(e.clientX - downX, e.clientY - downY) < 12 && !nearControl(e.clientX, e.clientY)) tapSwing(e.clientX, e.clientY);
   lookId = null;
 });
-gl.addEventListener('pointercancel', () => lookId = null);
+gl.addEventListener('pointercancel', () => { clearTimeout(holdTimer); if (holdStop) { holdStop = false; endStop(); } lookId = null; });
 
 // ボタンの すぐ そばを おしそこねた タップは たっぷいどうに しない
 const CONTROLS = ['stick', 'swing', 'jump', 'slash', 'stop', 'grab', 'enter', 'bagBtn', 'mini', 'stat'];
@@ -2088,6 +2101,34 @@ function nearControl(x, y) {
 }
 // ---- タップした対象へ高速移動 ----
 const tapDir = new T.Vector3(), tapPt = new T.Vector3(), oc = new T.Vector3();
+// ---- がめんを タップした ばしょに ワイヤーの さきを おいて、そこを してんに スイング ----
+let tapSwingOn = false;
+const LAUNCH_UP = 28, LAUNCH_FWD = 16;
+function tapLaunch() {
+  // スイングの さいごに まいかい おもいっきり たかく とびだす
+  setFwd();
+  const hx = vel.x, hz = vel.z, hv = Math.hypot(hx, hz);
+  const dx = hv > 3 ? hx / hv : fwd.x, dz = hv > 3 ? hz / hv : fwd.z;
+  const sp = Math.max(hv, LAUNCH_FWD);
+  vel.set(dx * sp, Math.max(vel.y, LAUNCH_UP), dz * sp);
+  burst(tmp3.copy(pos).addScaledVector(UP, 0.5), [0xffffff, 0xffd08a], 8, 10);
+}
+const OVERHEAD_UP = 10, OVERHEAD_FWD = 11; // タップの ワイヤーの さき：じぶんの ななめまえ（やく 45ど）
+function tapSwing(cx, cy) {
+  if (!running || paused) return;
+  if (gas < GAS.wire) { noGas(true); return; }
+  // タップした いちは かんけいなく、いつも じぶんの ななめまえ うえに ワイヤーを うつ
+  setFwd();
+  const body = tmp3.copy(pos).addScaledVector(UP, 1);
+  tapPt.copy(body).addScaledVector(UP, OVERHEAD_UP).addScaledVector(fwd, OVERHEAD_FWD);
+  tapDir.copy(tapPt).sub(body); const L = tapDir.length(); tapDir.divideScalar(L);
+  const hit = rayHit(body, tapDir, L);
+  if (hit > 3) tapPt.copy(body).addScaledVector(tapDir, hit); // とちゅうに ビルの のきなどが あれば そこ
+  endStop(); zipping = false; climbing = false; atkT = 0;
+  gas -= GAS.wire;
+  attachTo(tapPt.clone(), new T.Vector3(-fwd.z, 0, fwd.x));
+  tapSwingOn = true;
+}
 let zipping = false, zipT = 0, zipWire = false;
 const zipEnd = new T.Vector3();
 function tapTarget(cx, cy) {
@@ -2452,6 +2493,7 @@ function step(dt) {
     if (anchor.y < pos.y - 1 || (ahead < -ropeLen * 0.55 && vel.y > 0) || (ahead < -2 && vel.y > 0 && vel.y < 5 && pos.y > swingMinY + 3)) {
       // 振り上がったところで飛び出し、押し続けていれば次のワイヤーへ
       if (wireHeld && chainCD <= 0) { chainCD = 0.45; release(false); fireWire(true); }
+      else if (tapSwingOn) { release(false); tapLaunch(); } // タップの スイングは ふりあがった ところで はなして たかく とびだす
       else if (anchor.y < pos.y - 1) release(false);
     }
   }
@@ -2599,9 +2641,15 @@ function updateWorld(dt, now) {
 
 // ============ 主人公のポーズ ============
 const ZERO = [0, 0, 0];
+let heroFace = 0;
 function animateHero(dt, now) {
   const hs = Math.hypot(vel.x, vel.z);
-  const face = climbing ? Math.atan2(wallN.x, wallN.z) : (hs > 2 ? Math.atan2(-vel.x, -vel.z) : yaw);
+  const faceT = climbing ? Math.atan2(wallN.x, wallN.z) : (hs > 4 ? Math.atan2(-vel.x, -vel.z) : (grounded ? yaw : heroFace));
+  // むきは ゆっくり かえる（スイングで そくどの むきが きゅうに かわっても くるくる まわらない）
+  let dF = faceT - heroFace; while (dF > Math.PI) dF -= Math.PI * 2; while (dF < -Math.PI) dF += Math.PI * 2;
+  const turn = (climbing ? 20 : grounded ? 10 : attached ? 3 : 5) * Math.max(dt, 0);
+  heroFace += clamp(dF, -turn, turn);
+  const face = heroFace;
   let lean = 0;
   const P = { body: ZERO, headG: ZERO, uaL: [0, 0, -0.12], laL: [0.2, 0, 0], uaR: [0.1, 0, 0.12], laR: [0.5, 0, 0], thL: ZERO, shL: ZERO, thR: ZERO, shR: ZERO };
   let swordDown = false, swordRest = null, bob = 0, k = 1 - Math.exp(-dt * 16);
@@ -2796,7 +2844,7 @@ function updateCamera(dt) {
 // ============ リセットと開始 ============
 function reset() {
   const b = bld(0, 0);
-  pos.set(0, b.h, 0); vel.set(0, 0, 0); yaw = 0; camPitch = 0.22;
+  pos.set(0, b.h, 0); vel.set(0, 0, 0); yaw = 0; heroFace = 0; camPitch = 0.22;
   attached = false; zipping = false; stopped = false; slowT = 0; grounded = true; climbing = false; score = 0; kills = 0; gas = GAS_MAX;
   hp = save.maxHp; invT = 0; atkT = 0; atkTarget = null; slashT = 0;
   updateCity(0, 0);
@@ -2836,7 +2884,7 @@ function loadRun() {
   for (const [k, m] of live) { m.visible = false; pool.push(m); const sp = specials.get(k); if (sp) { scene.remove(sp); specials.delete(k); } }
   live.clear();
   pos.set(r.x, Math.max(0, r.y), r.z); vel.set(0, 0, 0);
-  yaw = Number.isFinite(r.yaw) ? r.yaw : 0;
+  yaw = Number.isFinite(r.yaw) ? r.yaw : 0; heroFace = yaw;
   hp = clamp(Number.isFinite(r.hp) ? r.hp : save.maxHp, 1, save.maxHp);
   gas = clamp(Number.isFinite(r.gas) ? r.gas : GAS_MAX, 0, GAS_MAX);
   score = Number.isFinite(r.score) ? r.score : 0; kills = Number.isFinite(r.kills) ? r.kills : 0;
