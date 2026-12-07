@@ -11,7 +11,7 @@
    IDEA: 腰の2本の赤いワイヤーと剣で、ビルの谷間を飛び回る
    PICTURE: 画面いっぱいの3Dの街、それ自体が絵
    COLOUR and TYPE: 夕焼け、深い紺のスーツ、赤いワイヤー、金のアクセント / M PLUS Rounded 1c
-   LAYOUT: 全画面、左上に状態、右上に地図、左下スティック、右下にワイヤー・ジャンプ・斬る */
+   LAYOUT: 全画面、左上に状態、右上に地図、左下スティック、右下にスイング・ジャンプ・アタック・ストップ */
 :root{color-scheme:light dark;--ink:#fff;--panel:rgba(22,18,34,.62);--accent:#ffcf33;--red:#e0202a;--hot:#ff6a3d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#f2b38a;color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -28,24 +28,18 @@ canvas#gl{display:block;position:fixed;inset:0;width:100%;height:100%}
 #mini{width:118px;height:118px;border-radius:14px;border:2px solid rgba(255,255,255,.55);background:#2c2b33;cursor:pointer}
 .sbtn{font:inherit;font-weight:800;color:#fff;background:var(--panel);border:2px solid rgba(255,255,255,.4);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}
 .sbtn:focus-visible,.act:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#aim{position:fixed;left:50%;top:44%;width:30px;height:30px;margin:-15px;z-index:2;pointer-events:none;border:2px solid rgba(255,255,255,.7);border-radius:50%}
-#aim::before,#aim::after{content:"";position:absolute;background:rgba(255,255,255,.85)}
-#aim::before{left:50%;top:-7px;bottom:-7px;width:2px;margin-left:-1px}
-#aim::after{top:50%;left:-7px;right:-7px;height:2px;margin-top:-1px}
-#aim.ok{border-color:var(--red)}#aim.ok::before,#aim.ok::after{background:var(--red)}
 #slow{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(120,180,255,0) 50%,rgba(60,110,200,.38) 100%);box-shadow:inset 0 0 0 3px rgba(160,210,255,.35)}
 #toast{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:21px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.6);opacity:0;pointer-events:none;z-index:4;transition:opacity .25s;padding:0 12px}
 #stick{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:136px;height:136px;border-radius:50%;background:rgba(22,18,34,.32);border:2px solid rgba(255,255,255,.45);z-index:3;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#efe3d8 60%,#bfa999);box-shadow:0 4px 10px rgba(0,0,0,.3)}
 .act{position:fixed;z-index:3;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;border:3px solid rgba(255,255,255,.75);touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.45);cursor:pointer}
-#wire{right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:108px;height:108px;font-size:18px;background:radial-gradient(circle at 35% 30%,#ff7a7a,var(--red) 55%,#8a0f16)}
-#swing{right:calc(max(16px,env(safe-area-inset-right)) + 120px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 108px);width:72px;height:72px;font-size:13px;background:radial-gradient(circle at 35% 30%,#ff7a7a,var(--red) 55%,#8a0f16)}
-#jump{right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:96px;height:96px;font-size:17px;background:radial-gradient(circle at 35% 30%,#ffb07a,var(--hot) 60%,#b83a16)}
-#stop{right:calc(max(16px,env(safe-area-inset-right)) + 12px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 108px);width:72px;height:72px;font-size:14px;background:radial-gradient(circle at 35% 30%,#d8c8ff,#7a5cff 60%,#3d2a9e)}
+#swing{right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:108px;height:108px;font-size:18px;background:radial-gradient(circle at 35% 30%,#ff7a7a,var(--red) 55%,#8a0f16)}
+#jump{right:calc(max(16px,env(safe-area-inset-right)) + 118px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 18px);width:72px;height:72px;font-size:15px;background:radial-gradient(circle at 35% 30%,#ffb07a,var(--hot) 60%,#b83a16)}
+#stop{right:calc(max(16px,env(safe-area-inset-right)) + 18px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 118px);width:72px;height:72px;font-size:14px;background:radial-gradient(circle at 35% 30%,#d8c8ff,#7a5cff 60%,#3d2a9e)}
 #stop.on2{box-shadow:0 0 0 4px #bfe0ff,0 0 18px #9fd0ff}
 #stop.off{opacity:.4}
-#grab{right:calc(max(16px,env(safe-area-inset-right)) + 12px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 190px);width:72px;height:72px;font-size:14px;background:radial-gradient(circle at 35% 30%,#a8ffe0,#1fb58a 60%,#0d6a50);display:none}
-#slash{right:calc(max(16px,env(safe-area-inset-right)) + 120px);bottom:max(30px,env(safe-area-inset-bottom));width:72px;height:72px;font-size:13px;background:radial-gradient(circle at 35% 30%,#bfe6ff,#3d8bff 60%,#1a4fa8)}
+#grab{right:calc(max(16px,env(safe-area-inset-right)) + 168px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 112px);width:72px;height:72px;font-size:14px;background:radial-gradient(circle at 35% 30%,#a8ffe0,#1fb58a 60%,#0d6a50);display:none}
+#slash{right:calc(max(16px,env(safe-area-inset-right)) + 89px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 89px);width:72px;height:72px;font-size:14px;background:radial-gradient(circle at 35% 30%,#bfe6ff,#3d8bff 60%,#1a4fa8)}
 .act.on{transform:scale(.92);filter:brightness(1.15)}
 #enter{position:fixed;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);z-index:3;display:none;background:#1f8f5f;border-color:#fff;font-size:17px;padding:0 20px;min-height:50px}
 #enter.forge{background:#c2561c}
@@ -87,7 +81,6 @@ canvas#gl{display:block;position:fixed;inset:0;width:100%;height:100%}
   <canvas id="mini" width="236" height="236" aria-label="ちず（タップで おおきく）"></canvas>
   <button class="sbtn" id="bagBtn" type="button">アイテム</button>
 </div>
-<div id="aim"></div>
 <div id="slow"></div>
 <div id="toast"></div>
 <button class="sbtn" id="enter" type="button">はいる</button>
@@ -130,7 +123,7 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1
 
 // ============ セーブ ============
 const SAVE_KEY = 'cityswing-v2';
-const save = { gold: 0, items: { potion: 2, hipotion: 0, scrap: 0, wing: 0, core: 0, crystal: 0 }, owned: ['iron'], weapon: 'iron', maxHp: 5, best: 0, hq2: false };
+const save = { gold: 0, items: { potion: 2, hipotion: 0, scrap: 0, wing: 0, core: 0, crystal: 0 }, owned: ['iron', 'crimson'], weapon: 'crimson', maxHp: 5, best: 0, hq2: false };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -142,6 +135,7 @@ try {
     if (Number.isFinite(s.best)) save.best = s.best;
     if (typeof s.hq2 === 'boolean') save.hq2 = s.hq2;
     if (typeof s.name === 'string') save.name = s.name.slice(0, 12);
+    if (s.gk === true) save.gk = true;
     if (Number.isFinite(s.color)) save.color = s.color;
   }
 } catch (e) {}
@@ -160,7 +154,7 @@ const WEAPONS = {
   great:   { name: 'はがねの たいけん', dmg: 2, radius: 6.5, time: 0.5, cd: 0.4, hits: 1, len: 2.3, wid: 0.17, color: 0xb8c2cc, glow: 0x000000, arc: 0xdfe8ff, note: 'おもいが いちげきが つよい', cost: { gold: 150, scrap: 6, core: 1 } },
   twin:    { name: 'しっぷうの そうけん', dmg: 1, radius: 5, time: 0.3, cd: 0.18, hits: 2, dual: true, len: 1.2, wid: 0.07, color: 0xc8fff0, glow: 0x1a8f6a, arc: 0x7dffcf, note: 'りょうてに けん。1かいてんで 2かい きる', cost: { gold: 120, scrap: 4, wing: 3 } },
   thunder: { name: 'らいめいとう', dmg: 2, radius: 8, time: 0.4, cd: 0.3, hits: 1, len: 1.8, wid: 0.09, color: 0xdfe9ff, glow: 0x3d6bff, arc: 0x8fb3ff, fx: 'spark', note: 'ひろい はんいを かみなりの ざんげきで きる', cost: { gold: 400, core: 3, crystal: 3, wing: 2 } },
-  crimson: { name: 'ぐれんの たち', dmg: 3, radius: 7, time: 0.42, cd: 0.3, hits: 1, len: 2.0, wid: 0.09, color: 0xffe0d0, glow: 0xff3a1a, arc: 0xff6a3a, fx: 'fire', note: 'さいきょう。ほのおの ざんげき', cost: { gold: 800, core: 5, crystal: 5, scrap: 10 } },
+  crimson: { name: 'ぐれんの けん', dmg: 3, radius: 7, time: 0.42, cd: 0.3, hits: 1, len: 2.0, wid: 0.09, color: 0xffe0d0, glow: 0xff3a1a, arc: 0xff6a3a, fx: 'fire', note: 'さいきょう。ほのおの ざんげき', cost: { gold: 800, core: 5, crystal: 5, scrap: 10 } },
   flame:   { name: 'ほのおの けん', dmg: 2, radius: 6, time: 0.4, cd: 0.28, hits: 1, len: 1.7, wid: 0.1, color: 0xffd0a0, glow: 0xff5a00, arc: 0xff7a2a, fx: 'fire', note: 'ほのおを まとった けん', drop: true },
   ice:     { name: 'こおりの けん', dmg: 2, radius: 6, time: 0.4, cd: 0.28, hits: 1, len: 1.7, wid: 0.1, color: 0xe6f8ff, glow: 0x3aa8ff, arc: 0x9fe0ff, fx: 'ice', freeze: true, note: 'あたった てきを こおらせて おそくする', drop: true },
   bow:     { name: 'ゆみ', kind: 'bow', dmg: 2, rate: 0.6, speed: 95, color: 0x8a5a32, glow: 0x000000, note: 'とおくの てきを ねらいうち', cost: { gold: 100, scrap: 5, wing: 2 } },
@@ -172,7 +166,8 @@ const WEAPONS = {
   rocket:  { name: 'ロケットランチャー', kind: 'gun', blast: 7, dmg: 3, rate: 1.3, speed: 55, color: 0x4a5a3a, glow: 0x000000, model: 'rocket', note: 'あたると ばくはつして まわりも まきこむ', cost: { gold: 700, core: 4, crystal: 4, scrap: 8 } },
   gun:     { name: 'ハンドガン', kind: 'gun', dmg: 1, rate: 0.2, speed: 150, color: 0x2a2d33, glow: 0x000000, note: 'れんしゃ できる', cost: { gold: 200, scrap: 8, core: 1 } },
 };
-if (!WEAPONS[save.weapon]) save.weapon = 'iron';
+if (!save.gk) { save.gk = true; if (!save.owned.includes('crimson')) save.owned.push('crimson'); save.weapon = 'crimson'; } // はじめの ぶきは ぐれんの けん
+if (!WEAPONS[save.weapon]) save.weapon = 'crimson';
 if (!save.owned.includes('iron')) save.owned.unshift('iron');
 let W = WEAPONS[save.weapon];
 
@@ -1544,14 +1539,15 @@ function travelDir() {
 let aimB = null, aimScanT = 0;
 // しょうじゅんの ほうこうに いちばん ちかい ワイヤーの かけさき（でんせん・ビルの かべ）
 const atC = new T.Vector3(), atD = new T.Vector3(), atQ = new T.Vector3();
-function findAimTarget(dirV, maxAng, minAbove) {
+const SWING_MAX = 30; // スイングの ワイヤーの さいだいの ながさ（ながいと じょそうが ながく なる）
+function findAimTarget(dirV, maxAng, minAbove, maxDist) {
   const ad = dirV || aimDir;
   const cam = camera.position, body = tmp3.copy(pos).addScaledVector(UP, 1);
   const cands = [];
   const MAXANG = maxAng || 0.6; // やく 35ど いない
   const consider = (x, y, z, dir) => {
     if (minAbove !== undefined && y <= pos.y + minAbove) return;
-    if (Math.hypot(x - body.x, y - body.y, z - body.z) > 120) return;
+    if (Math.hypot(x - body.x, y - body.y, z - body.z) > (maxDist || 120)) return;
     const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = Math.hypot(dx, dy, dz);
     if (d < 3) return;
     const ang = Math.acos(clamp((dx * ad.x + dy * ad.y + dz * ad.z) / d, -1, 1));
@@ -1606,7 +1602,7 @@ function fireWire(auto) {
     const q = tmp2.copy(pos).addScaledVector(td, 20); q.y = LINE_H;
     const p = nearestLinePoint(q, c => {
       const dx = c.x - pos.x, dz = c.z - pos.z;
-      return Math.hypot(dx, dz, c.y - pos.y) < 45 && (dx * td.x + dz * td.z) > -2;
+      return Math.hypot(dx, dz, c.y - pos.y) < SWING_MAX && (dx * td.x + dz * td.z) > -2;
     });
     if (p) { gas -= GAS.wire; attachTo(p, lnDir.clone()); return; }
   }
@@ -1618,7 +1614,7 @@ function fireWire(auto) {
   const tries = [[0.8, 0.9], [0.6, 1.25], [1.0, 0.6], [0.45, 1.6], [1.2, 1.0], [0.3, 0.8]];
   for (const sg of [sideSign, -sideSign]) for (const [sx, u] of tries) {
     const d = new T.Vector3().copy(td).addScaledVector(UP, u).addScaledVector(sd, sx * sg).normalize();
-    const t = rayHit(o, d, 90);
+    const t = rayHit(o, d, SWING_MAX);
     if (t < 0) continue;
     const p = new T.Vector3().copy(o).addScaledVector(d, t);
     if (p.y < pos.y + 3 || (p.x - pos.x) * td.x + (p.z - pos.z) * td.z < 1) continue;
@@ -1628,7 +1624,7 @@ function fireWire(auto) {
   }
   // 4. なにも なければ、まえの くうちゅうに ひっかける
   gas -= GAS.wire;
-  attachTo(new T.Vector3().copy(pos).addScaledVector(td, 28).addScaledVector(UP, 30), sd);
+  attachTo(new T.Vector3().copy(pos).addScaledVector(td, 14).addScaledVector(UP, 20), sd);
 }
 // ワイヤーを うちこんだ ばしょへ まっすぐ とんで、ついたら かべに はりつく
 let zipWall = null;
@@ -1657,7 +1653,7 @@ function nearestVisibleWall() {
   const td = travelDir();
   nvQ.copy(pos).addScaledVector(td, 14).addScaledVector(UP, 12); // すこし まえ・うえを ねらう
   const i0 = Math.round(pos.x / CELL), j0 = Math.round(pos.z / CELL);
-  let best = 150, found = null;
+  let best = SWING_MAX, found = null;
   for (let i = i0 - 3; i <= i0 + 3; i++) for (let j = j0 - 3; j <= j0 + 3; j++) {
     const b = bld(i, j);
     if (b.park) continue;
@@ -1866,27 +1862,36 @@ function updateShots(dt) {
     if (s.life <= 0) s.m.visible = false;
   }
 }
+const ATK_RANGE = 150, ATK_SPEED = 42;
+const osV = new T.Vector3(), osD = new T.Vector3();
+function onScreen(p) {
+  // がめんの なかに うつっていて、ビルや やまに かくれていないか
+  const v = osV.copy(p).project(camera);
+  if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return false;
+  osD.copy(p).sub(camera.position);
+  const cd = osD.length();
+  return rayHit(camera.position, osD.divideScalar(cd), cd - 2) < 0;
+}
 function attack() {
   if (!running || paused) return;
   if (W.kind) { endStop(); shoot(); return; }
   if (atkT > 0 || slashCD > 0) return;
   endStop();
-  let bestE = null, bd = 38;
+  // がめんに みえている てき（ほかの ビルに かくれていない）の なかで いちばん ちかい てきへ じどうで とんでいく
+  let bestE = null, bd = ATK_RANGE;
   const o = tmp2.copy(pos).addScaledVector(UP, 1);
-  for (const e of enemies) {
+  for (const e of [...enemies, ...giants]) {
     if (!e.alive) continue;
-    const d = o.distanceTo(e.g.position);
-    if (d < bd && rayHit(o, tmp.copy(e.g.position).sub(o).normalize(), d) < 0) { bd = d; bestE = e; }
-  }
-  for (const gi of giants) {
-    if (!gi.alive) continue;
-    const d = giantDist(gi, o);
-    if (d < bd) { bd = d; bestE = gi; }
+    const tp = tpos(e);
+    const d = e.isGiant ? giantDist(e, o) : o.distanceTo(tp);
+    if (d >= bd) continue;
+    if (d > W.radius && !onScreen(tp)) continue;
+    bd = d; bestE = e;
   }
   if (bestE && bd > W.radius) {
-    attached = false;
-    climbing = false; climbCD = 0.3; grounded = false;
-    atkT = 0.8; atkTarget = bestE;
+    attached = false; wireHeld = false; wireEl.classList.remove('on');
+    climbing = false; climbCD = 0.3; grounded = false; hoverT = 0;
+    atkT = Math.min(4, bd / ATK_SPEED + 0.4); atkTarget = bestE;
     return;
   }
   startSlash(false);
@@ -2040,9 +2045,13 @@ function swingDown() {
   if (!running || paused || (wireHeld && attached)) return;
   endStop(); zipping = false; wireHeld = true; wireEl.classList.add('on');
   if (gas < GAS.wire) { noGas(true); return; }
-  const tg = findAimTarget(aimDir, 0.6, 3);
+  const tg = findAimTarget(aimDir, 0.6, 3, SWING_MAX);
   if (tg) { gas -= GAS.wire; attachTo(tg.p.clone(), tg.dir.clone()); return; }
-  fireWire(true); // なければ すすむ ほうこうの でんせん・ビル・くうちゅう
+  // とどく ところに なければ、しょうじゅんの ほうこうの くうちゅうに ひっかける（ななめ うえ）
+  gas -= GAS.wire;
+  const ad = tmp2.copy(aimDir); ad.y = Math.max(ad.y, 0.75); ad.normalize();
+  const sd = tmp3.set(-ad.z, 0, ad.x).normalize().clone();
+  attachTo(new T.Vector3().copy(pos).addScaledVector(UP, 1).addScaledVector(ad, SWING_MAX * 0.8), sd);
 }
 function swingUp() { if (!wireHeld) return; wireHeld = false; wireEl.classList.remove('on'); release(false); }
 holdBtn('swing', swingDown, swingUp);
@@ -2061,7 +2070,6 @@ gl.addEventListener('pointermove', e => {
   lx = e.clientX; ly = e.clientY;
 });
 gl.addEventListener('pointerup', e => {
-  if (e.pointerId === lookId && performance.now() - downT < 280 && Math.hypot(e.clientX - downX, e.clientY - downY) < 12 && !nearControl(e.clientX, e.clientY)) tapTarget(e.clientX, e.clientY);
   lookId = null;
 });
 gl.addEventListener('pointercancel', () => lookId = null);
@@ -2366,9 +2374,10 @@ function step(dt) {
   if (zipping) { zipStep(dt); return; }
   if (atkT > 0 && atkTarget && atkTarget.alive) {
     tmp.copy(tpos(atkTarget)).sub(pos).addScaledVector(UP, -1);
-    vel.copy(tmp.normalize().multiplyScalar(36));
+    vel.copy(tmp.normalize().multiplyScalar(ATK_SPEED));
     pos.addScaledVector(vel, dt);
     collide();
+    if (hitWall) pos.y += 30 * dt; // とちゅうの ビルは のりこえて すすむ
     return;
   }
   yaw -= jx * 2.3 * dt;
@@ -2409,6 +2418,7 @@ function step(dt) {
       // （ふりこの ロープが みじかく なると しぜんに はやく なる＝こぐ ちから）
       if (pullT > 0) { pullT -= dt; if (pullT < 0.3) reelNow = 28; }
       else if (wireHeld) reelNow = 6;
+      if (ropeLen > SWING_MAX) reelNow = Math.max(reelNow, 30); // ながすぎる ときは すばやく まきとって ちぢめる（しゅんかんいどうは しない）
       if (ropeLen <= 6) reelNow = 0;
       ropeLen = Math.max(6, ropeLen - reelNow * dt);
     }
@@ -2777,23 +2787,9 @@ function updateCamera(dt) {
   const fov = 66 + Math.min(8, vel.length() * 0.15);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
-  // まんなかの しょうじゅん：ねらった ビルが とどく きょりなら あかく なる
+  // カメラの まんなかの むき（スイングの かけさきを えらぶ ときに つかう）
   aimDir.set(0, 0.12, 0.5).unproject(camera).sub(camera.position).normalize();
-  // しょうじゅんに いちばん ちかい たいしょう（でんせん・ビル）を さがして あかく する
-  aimScanT -= dt;
-  if (aimScanT <= 0) {
-    aimScanT = 0.08;
-    const tg = findAimTarget();
-    aimOK = !!tg;
-    if (tg) { aimPt.copy(tg.p); aimLineDir.copy(tg.dir); }
-  }
-  reticle.visible = aimOK && running && !zipping && !attached;
-  if (reticle.visible) {
-    reticle.position.copy(aimPt);
-    reticle.quaternion.copy(camera.quaternion);
-    reticle.scale.setScalar(Math.max(0.6, camera.position.distanceTo(aimPt) * 0.018));
-  }
-  $('aim').classList.toggle('ok', aimOK);
+  aimOK = false; reticle.visible = false; // しょうじゅんは なし
   sky.position.copy(camera.position);
 }
 
