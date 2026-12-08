@@ -136,6 +136,8 @@ try {
     if (typeof s.hq2 === 'boolean') save.hq2 = s.hq2;
     if (typeof s.name === 'string') save.name = s.name.slice(0, 12);
     if (Number.isInteger(s.hair)) save.hair = clamp(s.hair, 0, 7);
+    if (Number.isInteger(s.outfit)) save.outfit = clamp(s.outfit, 0, 7);
+    if (Number.isInteger(s.clothColor)) save.clothColor = clamp(s.clothColor, 0, 7);
     if (Number.isInteger(s.hairColor)) save.hairColor = clamp(s.hairColor, 0, 7);
     if (s.gk === true) save.gk = true;
     if (s.gk2 === true) save.gk2 = true;
@@ -656,7 +658,7 @@ function capsule(r, len, seg = 10) {
 function limbGeo(r, len) { const g = capsule(r, len); g.translate(0, -len / 2, 0); return g; }
 const torsoGeo = new T.LatheGeometry([[0, 0], [0.15, 0.01], [0.16, 0.12], [0.15, 0.22], [0.19, 0.4], [0.2, 0.5], [0.13, 0.58], [0.05, 0.6], [0, 0.6]].map(([x, y]) => new T.Vector2(x, y)), 16);
 const SM = (c, r = 0.7, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const suitM = SM(0x1f2a44, 0.6), accentM = SM(0xc62a2a, 0.5), skinM = SM(0xe9b996, 0.6), hairM = SM(0x1b1512, 0.8), bootM = SM(0x2a2420, 0.7), metalM = SM(0xa3acb6, 0.3, 0.85), beltM = SM(0x3a2b22, 0.8);
+const suitM = SM(0x1f2a44, 0.6), pantsHM = SM(0x1f2a44, 0.6), accentM = SM(0xc62a2a, 0.5), skinM = SM(0xe9b996, 0.6), hairM = SM(0x1b1512, 0.8), bootM = SM(0x2a2420, 0.7), metalM = SM(0xa3acb6, 0.3, 0.85), beltM = SM(0x3a2b22, 0.8);
 const hero = new T.Group();
 const body = new T.Group(); body.position.y = 0.95; hero.add(body);
 function mesh(g, m, parent, x = 0, y = 0, z = 0) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
@@ -702,6 +704,46 @@ function buildHair(style, colorIdx) {
   }
 }
 buildHair(save.hair | 0, save.hairColor | 0);
+// ---- ふく（せっていで かえられる）----
+// top=うわぎ pants=ズボン acc=アクセント boot=くつ
+const OUTFITS = [
+  { n: 'ボディスーツ', top: 0x1f2a44, pants: 0x1f2a44, acc: 0xc62a2a, boot: 0x2a2420 },
+  { n: 'ジャケット', top: 0x7a5232, pants: 0xe8e2d4, acc: 0xc9a46a, boot: 0x3a2618, jacket: 1 },
+  { n: 'ロングコート', top: 0x1c1c22, pants: 0x1c1c22, acc: 0xb8bcc4, boot: 0x141414, coat: 1 },
+  { n: 'マント', top: 0x4a5a4a, pants: 0x5a5a5e, acc: 0xd9b25a, boot: 0x2a2420, cape: 1 },
+  { n: 'パーカー', top: 0x8a8d94, pants: 0x22242a, acc: 0xf2f2f2, boot: 0xf2f2f2, hood: 1 },
+  { n: 'ジャージ', top: 0xc0392b, pants: 0xc0392b, acc: 0xffffff, boot: 0xffffff },
+  { n: 'にんじゃ', top: 0x2a2238, pants: 0x2a2238, acc: 0x111111, boot: 0x111111, scarf: 1 },
+  { n: 'よろい', top: 0xa3acb6, pants: 0x5a5d66, acc: 0xd9a92e, boot: 0x5a5d66, armor: 1 },
+];
+const CLOTH_COLORS = [['ほんらいの いろ', -1], ['くろ', 0x1c1c22], ['しろ', 0xeeeeee], ['あか', 0xb8322a], ['あお', 0x2f5d9a], ['みどり', 0x3a7a4a], ['きいろ', 0xe0b22c], ['むらさき', 0x6a3a9a]];
+let outfitG = null;
+function buildOutfit(oi, ci) {
+  const o = OUTFITS[oi] || OUTFITS[0], cc = (CLOTH_COLORS[ci] || CLOTH_COLORS[0])[1];
+  const top = cc >= 0 ? cc : o.top;
+  suitM.color.setHex(top); pantsHM.color.setHex(o.pants); accentM.color.setHex(o.acc); bootM.color.setHex(o.boot);
+  suitM.metalness = o.armor ? 0.75 : 0; suitM.roughness = o.armor ? 0.3 : 0.6;
+  if (outfitG) { body.remove(outfitG); outfitG.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+  outfitG = new T.Group(); body.add(outfitG);
+  const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; outfitG.add(m); return m; };
+  if (o.jacket) { const hem = add(new T.CylinderGeometry(0.2, 0.22, 0.16, 16, 1, true), suitM, 0, 0.02, 0); hem.scale.z = 0.66; } // うわぎの すそ
+  if (o.coat) { // コートの すそ（うしろに ながく）
+    const tail = add(new T.BoxGeometry(0.36, 0.55, 0.025), suitM, 0, -0.22, 0.11); tail.rotation.x = 0.12;
+    for (const sx of [-1, 1]) { const f = add(new T.BoxGeometry(0.12, 0.5, 0.025), suitM, sx * 0.13, -0.2, -0.1); f.rotation.x = -0.08; }
+  }
+  if (o.cape) { // マント
+    const cm = new T.MeshStandardMaterial({ color: top, roughness: 0.8, side: T.DoubleSide });
+    const cape = add(new T.PlaneGeometry(0.5, 0.85), cm, 0, 0.2, 0.15); cape.rotation.x = 0.18;
+    add(new T.TorusGeometry(0.15, 0.025, 6, 16), accentM, 0, 0.6, 0.02).rotation.x = Math.PI / 2;
+  }
+  if (o.hood) { const hd = add(new T.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), suitM, 0, 0.66, 0.08); hd.rotation.x = 1.9; }
+  if (o.scarf) { // マフラー（うしろに ながれる）
+    add(new T.TorusGeometry(0.08, 0.03, 6, 14), accentM, 0, 0.62, 0).rotation.x = Math.PI / 2;
+    const tl = add(new T.BoxGeometry(0.08, 0.45, 0.02), accentM, 0.04, 0.42, 0.14); tl.rotation.x = 0.5;
+  }
+  if (o.armor) for (const sx of [-1, 1]) { const pd = add(new T.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), accentM, sx * 0.22, 0.55, 0); pd.scale.set(1.2, 0.8, 1.1); }
+}
+buildOutfit(save.outfit | 0, save.clothColor | 0);
 for (const s of [-1, 1]) mesh(new T.SphereGeometry(0.014, 6, 4), SM(0x111111), headG, s * 0.04, 0.012, -0.104);
 const belt = mesh(new T.TorusGeometry(0.16, 0.026, 6, 20), beltM, body, 0, 0.04); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.64, 1);
 const unitGeo = new T.CylinderGeometry(0.055, 0.055, 0.26, 12); unitGeo.rotateX(Math.PI / 2);
@@ -716,9 +758,9 @@ function arm(side) {
 }
 function leg(side) {
   const th = new T.Group(); th.position.set(side * 0.1, 0.93, 0); hero.add(th);
-  mesh(limbGeo(0.075, 0.38), suitM, th);
+  mesh(limbGeo(0.075, 0.38), pantsHM, th);
   const sh = new T.Group(); sh.position.y = -0.42; th.add(sh);
-  mesh(limbGeo(0.062, 0.36), suitM, sh);
+  mesh(limbGeo(0.062, 0.36), pantsHM, sh);
   mesh(new T.BoxGeometry(0.12, 0.1, 0.27), bootM, sh, 0, -0.42, -0.05);
   return [th, sh];
 }
@@ -2705,6 +2747,9 @@ function renderPanel() {
     else h += `<div class="row"><div class="grow"><div class="nm">ルームを つくる</div><div class="ds">5もじの コードが でるので なかまに おしえる</div></div><button class="pbtn go" data-a="pjcreate">つくる</button></div>
       <div class="row"><div class="grow"><div class="nm">コードで さんか</div><input id="codeIn" maxlength="5" placeholder="ABCDE" autocapitalize="characters" style="font:inherit;font-size:16px;width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;border:0;text-transform:uppercase"></div><button class="pbtn" data-a="pjjoin">さんか</button></div>`;
     h += '<div class="sec">せってい</div>';
+    const os = save.outfit | 0, ocl = save.clothColor | 0;
+    h += '<div class="row" style="display:block"><div class="nm">ふく</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + OUTFITS.map((o, i) => `<button class="pbtn ${i === os ? '' : 'alt'}" style="min-height:38px;font-size:13px;padding:0 10px" data-a="outfit" data-k="${i}">${o.n}</button>`).join('') + '</div></div>';
+    h += '<div class="row" style="display:block"><div class="nm">ふくの いろ</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">' + CLOTH_COLORS.map(([n, c], i) => c < 0 ? `<button class="pbtn ${i === ocl ? '' : 'alt'}" style="min-height:38px;font-size:12px;padding:0 8px" data-a="ccol" data-k="${i}">ほんらい</button>` : `<button class="pbtn" aria-label="${n}" title="${n}" style="min-height:38px;width:44px;padding:0;background:#${c.toString(16).padStart(6, '0')};${i === ocl ? 'outline:3px solid #fff;outline-offset:2px' : ''}" data-a="ccol" data-k="${i}"></button>`).join('') + '</div></div>';
     const hs = save.hair | 0, hc = save.hairColor | 0;
     h += '<div class="row" style="display:block"><div class="nm">かみがた</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + HAIR_STYLES.map((n, i) => `<button class="pbtn ${i === hs ? '' : 'alt'}" style="min-height:38px;font-size:13px;padding:0 10px" data-a="hair" data-k="${i}">${n}</button>`).join('') + '</div></div>';
     h += '<div class="row" style="display:block"><div class="nm">かみの いろ</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">' + HAIR_COLORS.map(([n, c], i) => `<button class="pbtn" aria-label="${n}" title="${n}" style="min-height:38px;width:44px;padding:0;background:#${c.toString(16).padStart(6, '0')};${i === hc ? 'outline:3px solid #fff;outline-offset:2px' : ''}" data-a="hcol" data-k="${i}"></button>`).join('') + '</div></div>';
@@ -2744,6 +2789,8 @@ pbody.addEventListener('click', e => {
   else if (a === 'equip') { equipWeapon(k); toast(`${WEAPONS[k].name}を そうびした`); }
   else if (a === 'hq') { save.hq2 = !save.hq2; applyQuality(); }
   else if (a === 'ftab') { forgeTab = k; }
+  else if (a === 'outfit') { save.outfit = +k; buildOutfit(save.outfit, save.clothColor | 0); }
+  else if (a === 'ccol') { save.clothColor = +k; buildOutfit(save.outfit | 0, save.clothColor); }
   else if (a === 'hair') { save.hair = +k; buildHair(save.hair, save.hairColor | 0); }
   else if (a === 'hcol') { save.hairColor = +k; buildHair(save.hair | 0, save.hairColor); }
   else if (a === 'pjcreate') { pjCreate(); }
