@@ -135,6 +135,8 @@ try {
     if (Number.isFinite(s.best)) save.best = s.best;
     if (typeof s.hq2 === 'boolean') save.hq2 = s.hq2;
     if (typeof s.name === 'string') save.name = s.name.slice(0, 12);
+    if (Number.isInteger(s.hair)) save.hair = clamp(s.hair, 0, 7);
+    if (Number.isInteger(s.hairColor)) save.hairColor = clamp(s.hairColor, 0, 7);
     if (s.gk === true) save.gk = true;
     if (s.gk2 === true) save.gk2 = true;
     if (Number.isFinite(s.color)) save.color = s.color;
@@ -663,7 +665,43 @@ const stripe = mesh(new T.TorusGeometry(0.192, 0.018, 6, 24), accentM, body, 0, 
 mesh(new T.CylinderGeometry(0.05, 0.055, 0.12, 10), skinM, body, 0, 0.64);
 const headG = new T.Group(); headG.position.y = 0.77; body.add(headG);
 const headM = mesh(new T.SphereGeometry(0.115, 18, 14), skinM, headG); headM.scale.set(0.92, 1.1, 1);
-const hair = mesh(new T.SphereGeometry(0.124, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairM, headG, 0, 0.018, 0.012); hair.rotation.x = -0.28;
+// ---- かみがた（せっていで かえられる）----
+const HAIR_STYLES = ['ショート', 'ボウズ', 'ツンツン', 'ロング', 'ポニーテール', 'おだんご', 'モヒカン', 'ボブ'];
+const HAIR_COLORS = [['くろ', 0x1b1512], ['ちゃいろ', 0x5a3a22], ['きんいろ', 0xd9b25a], ['あか', 0xa83a2a], ['しろ', 0xe8e8e8], ['あお', 0x2f5d9a], ['みどり', 0x3a7a4a], ['ピンク', 0xe58ab0]];
+const heroHairM = SM(0x1b1512, 0.8);
+let hairG = null;
+function buildHair(style, colorIdx) {
+  if (hairG) { headG.remove(hairG); hairG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  hairG = new T.Group(); headG.add(hairG);
+  heroHairM.color.setHex((HAIR_COLORS[colorIdx] || HAIR_COLORS[0])[1]);
+  const add = (geo, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, heroHairM); o.position.set(x, y, z); o.castShadow = true; hairG.add(o); return o; };
+  const cap = (r, th) => add(new T.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, Math.PI * th), 0, 0.018, 0.012); // あたまに かぶせる はんきゅう
+  const cone = (r, h, x, y, z, rx, rz) => { const o = add(new T.ConeGeometry(r, h, 6), x, y, z); o.rotation.set(rx, 0, rz); return o; };
+  if (style === 0) cap(0.124, 0.56).rotation.x = -0.28; // ショート
+  else if (style === 1) cap(0.119, 0.5).rotation.x = -0.2; // ボウズ
+  else if (style === 2) { // ツンツン
+    cap(0.122, 0.5).rotation.x = -0.25;
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = 0.07; cone(0.035, 0.12, Math.sin(a) * rr, 0.11, Math.cos(a) * rr + 0.02, Math.cos(a) * 0.7, -Math.sin(a) * 0.7); }
+    cone(0.04, 0.14, 0, 0.14, 0.01, 0, 0);
+  } else if (style === 3) { // ロング
+    cap(0.127, 0.6).rotation.x = -0.25;
+    const back = add(new T.BoxGeometry(0.22, 0.32, 0.06), 0, -0.1, 0.1); back.rotation.x = 0.12;
+    for (const sx of [-1, 1]) { const sd = add(new T.BoxGeometry(0.04, 0.2, 0.1), sx * 0.11, -0.06, 0.02); sd.rotation.z = sx * 0.05; }
+  } else if (style === 4) { // ポニーテール
+    cap(0.124, 0.56).rotation.x = -0.28;
+    add(new T.SphereGeometry(0.03, 8, 6), 0, 0.04, 0.125);
+    const tail = cone(0.045, 0.26, 0, -0.07, 0.16, Math.PI + 0.35, 0);
+    tail.scale.set(1, 1, 0.8);
+  } else if (style === 5) { // おだんご
+    cap(0.124, 0.56).rotation.x = -0.28;
+    add(new T.SphereGeometry(0.055, 12, 10), 0, 0.12, 0.06);
+  } else if (style === 6) { // モヒカン
+    for (let k = 0; k < 6; k++) { const a = -0.9 + k * 0.42; cone(0.03, 0.13, 0, Math.cos(a) * 0.12, Math.sin(a) * 0.12 + 0.01, a, 0); }
+  } else { // ボブ
+    const c = cap(0.132, 0.68); c.rotation.x = -0.3; c.scale.set(1.05, 1, 1.05);
+  }
+}
+buildHair(save.hair | 0, save.hairColor | 0);
 for (const s of [-1, 1]) mesh(new T.SphereGeometry(0.014, 6, 4), SM(0x111111), headG, s * 0.04, 0.012, -0.104);
 const belt = mesh(new T.TorusGeometry(0.16, 0.026, 6, 20), beltM, body, 0, 0.04); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.64, 1);
 const unitGeo = new T.CylinderGeometry(0.055, 0.055, 0.26, 12); unitGeo.rotateX(Math.PI / 2);
@@ -2667,6 +2705,9 @@ function renderPanel() {
     else h += `<div class="row"><div class="grow"><div class="nm">ルームを つくる</div><div class="ds">5もじの コードが でるので なかまに おしえる</div></div><button class="pbtn go" data-a="pjcreate">つくる</button></div>
       <div class="row"><div class="grow"><div class="nm">コードで さんか</div><input id="codeIn" maxlength="5" placeholder="ABCDE" autocapitalize="characters" style="font:inherit;font-size:16px;width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;border:0;text-transform:uppercase"></div><button class="pbtn" data-a="pjjoin">さんか</button></div>`;
     h += '<div class="sec">せってい</div>';
+    const hs = save.hair | 0, hc = save.hairColor | 0;
+    h += '<div class="row" style="display:block"><div class="nm">かみがた</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + HAIR_STYLES.map((n, i) => `<button class="pbtn ${i === hs ? '' : 'alt'}" style="min-height:38px;font-size:13px;padding:0 10px" data-a="hair" data-k="${i}">${n}</button>`).join('') + '</div></div>';
+    h += '<div class="row" style="display:block"><div class="nm">かみの いろ</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">' + HAIR_COLORS.map(([n, c], i) => `<button class="pbtn" aria-label="${n}" title="${n}" style="min-height:38px;width:44px;padding:0;background:#${c.toString(16).padStart(6, '0')};${i === hc ? 'outline:3px solid #fff;outline-offset:2px' : ''}" data-a="hcol" data-k="${i}"></button>`).join('') + '</div></div>';
     h += `<div class="row"><div class="grow"><div class="nm">がしつ</div><div class="ds">「きれい」に すると かげが つきます。おもいときは「かるい」に</div></div><button class="pbtn alt" data-a="hq">${save.hq2 ? 'きれい' : 'かるい'}</button></div>`;
     h += `<div class="row"><div class="grow"><div class="nm">なまえ（きょうりょくプレイで なかまに みえる）</div><input id="nameIn" maxlength="12" value="${esc(save.name)}" style="font:inherit;font-size:16px;width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;border:0"></div><button class="pbtn" data-a="name">へんこう</button></div>`;
   } else if (panelKind === 'shop') {
@@ -2703,6 +2744,8 @@ pbody.addEventListener('click', e => {
   else if (a === 'equip') { equipWeapon(k); toast(`${WEAPONS[k].name}を そうびした`); }
   else if (a === 'hq') { save.hq2 = !save.hq2; applyQuality(); }
   else if (a === 'ftab') { forgeTab = k; }
+  else if (a === 'hair') { save.hair = +k; buildHair(save.hair, save.hairColor | 0); }
+  else if (a === 'hcol') { save.hairColor = +k; buildHair(save.hair | 0, save.hairColor); }
   else if (a === 'pjcreate') { pjCreate(); }
   else if (a === 'pjjoin') { pjJoin($('codeIn').value); }
   else if (a === 'pjleave') { pjLeave('ルームから ぬけた'); }
