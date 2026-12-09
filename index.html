@@ -886,6 +886,7 @@ function emitFx(kind, p) {
   f.m.position.copy(p); f.m.visible = true; f.kind = kind;
   if (kind === 'fire') { f.v.set((Math.random() - 0.5) * 0.8, 1.5 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8); f.max = f.life = 0.45 + Math.random() * 0.2; f.size = 0.09 + Math.random() * 0.07; f.m.material.color.setHex(0xffc04a); }
   else if (kind === 'ice') { f.v.set((Math.random() - 0.5) * 0.6, -0.4 - Math.random() * 0.4, (Math.random() - 0.5) * 0.6); f.max = f.life = 0.7; f.size = 0.05 + Math.random() * 0.04; f.m.material.color.setHex(0xbfe9ff); }
+  else if (kind === 'gas') { f.v.set((Math.random() - 0.5) * 2.5, -1.5 - Math.random(), (Math.random() - 0.5) * 2.5); f.max = f.life = 0.5; f.size = 0.2 + Math.random() * 0.12; f.m.material.color.setHex(0xf2f4f8); }
   else { f.v.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6); f.max = f.life = 0.18; f.size = 0.04; f.m.material.color.setHex(kind === 'muzzle' ? 0xffe08a : 0x9fc8ff); }
 }
 function updateFx(dt) {
@@ -1080,6 +1081,129 @@ function buildGiant() {
 const giants = [buildGiant(), buildGiant(), buildGiant()];
 giants.forEach((g, i) => { g.idx = i; g.gen = 0; g.myGen = -1; g.myDmg = 0; g.rewarded = -1; });
 const tpos = t => t.isGiant ? t.chest() : t.g.position;
+// ============ レアモンスター：ドラゴン（ときどき ランダムに あらわれる） ============
+const DRAGON_COLORS = [['あかい', 0xb8322a, 0xf0c070, 0xffd23a], ['くろい', 0x24202a, 0x6a5a6a, 0xff3a3a], ['きんの', 0xd9a92e, 0xfff0b0, 0xffffff], ['あおい', 0x2a5ab8, 0xa8d8f0, 0x7ff7ff], ['みどりの', 0x3a7a3a, 0xd8e8a0, 0xd8ff6a], ['しろい', 0xe8e4dc, 0xb8b2a6, 0x4fd1ff]];
+const DRAGON_HP = 40;
+function buildDragon(ci) {
+  const c = DRAGON_COLORS[ci];
+  const skin = new T.MeshStandardMaterial({ color: c[1], roughness: 0.5, metalness: c[0] === 'きんの' ? 0.8 : 0.1 });
+  const belly = new T.MeshStandardMaterial({ color: c[2], roughness: 0.7 });
+  const eyeM = new T.MeshStandardMaterial({ color: 0x220800, emissive: c[3], emissiveIntensity: 2.5 });
+  const wingM = new T.MeshStandardMaterial({ color: c[1], roughness: 0.7, side: T.DoubleSide, transparent: true, opacity: 0.92 });
+  const g = new T.Group();
+  const add = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  // からだ（まえが +z）
+  add(new T.SphereGeometry(2.6, 18, 12), skin, g).scale.set(1, 0.85, 2.1);
+  add(new T.SphereGeometry(2.3, 14, 10), belly, g, 0, -0.6, 0.3).scale.set(0.9, 0.6, 1.8);
+  // くび と あたま
+  const neck = add(new T.CylinderGeometry(0.9, 1.4, 5, 10), skin, g, 0, 1.6, 5.6); neck.rotation.x = 1.0;
+  const head = new T.Group(); head.position.set(0, 3.2, 8.2); g.add(head);
+  add(new T.BoxGeometry(1.8, 1.4, 3.0), skin, head);
+  add(new T.BoxGeometry(1.4, 0.5, 2.2), belly, head, 0, -0.8, 0.5); // あご
+  for (const sx of [-1, 1]) {
+    add(new T.SphereGeometry(0.28, 8, 6), eyeM, head, sx * 0.75, 0.35, 0.9);
+    const hn = add(new T.ConeGeometry(0.25, 1.8, 6), belly, head, sx * 0.6, 1.0, -1.0); hn.rotation.x = -0.9;
+  }
+  // つばさ
+  const wingShape = new T.Shape(); wingShape.moveTo(0, 0); wingShape.lineTo(9, 1.5); wingShape.lineTo(12, -1); wingShape.lineTo(8, -2.5); wingShape.lineTo(5, -1.8); wingShape.lineTo(2, -2.8); wingShape.lineTo(0, -1.5);
+  const wingG = new T.ShapeGeometry(wingShape); wingG.rotateX(-Math.PI / 2);
+  const wings = [];
+  for (const sx of [-1, 1]) { const p = new T.Group(); p.position.set(sx * 1.6, 1.4, 1.5); p.scale.x = sx; add(wingG, wingM, p); g.add(p); wings.push(p); }
+  // しっぽ
+  let tz = -4.5, tr = 1.3;
+  for (let k = 0; k < 5; k++) { const t = add(new T.ConeGeometry(tr, 3.2, 8), skin, g, 0, -0.2 - k * 0.15, tz); t.rotation.x = -Math.PI / 2; tz -= 2.6; tr *= 0.7; }
+  // あし
+  for (const sx of [-1, 1]) for (const sz of [-1.6, 1.8]) add(new T.CylinderGeometry(0.35, 0.25, 2, 6), skin, g, sx * 1.6, -2, sz);
+  const bar = new T.Group();
+  const bg = new T.Mesh(hpBarG, hpBgM); bg.scale.set(8, 0.6, 1); bg.renderOrder = 998; bar.add(bg);
+  const fg = new T.Mesh(hpFillG, hpFgM); fg.position.x = -4; fg.scale.set(8, 0.5, 1); fg.renderOrder = 999; bar.add(fg);
+  const label = nameSprite('レア ' + c[0] + 'ドラゴン', c[3]); label.position.y = 1.3; label.scale.set(7, 1.75, 1); bar.add(label);
+  scene.add(g, bar); g.visible = bar.visible = false;
+  return { g, bar, fg, wings, mats: [skin, belly], name: c[0] + 'ドラゴン', alive: false, hp: DRAGON_HP, isDragon: true, c: new T.Vector3(), ang: 0, t: 30 + Math.random() * 40, fire: 3, flash: 0, hitBy: -1, ph: 0 };
+}
+const dragons = [];
+function spawnDragon() {
+  // まえの ドラゴンを すてて、あたらしい いろで つくる
+  const old = dragons.pop();
+  if (old) for (const root of [old.g, old.bar]) { scene.remove(root); root.traverse(o => { if (o.geometry && o.geometry !== hpBarG && o.geometry !== hpFillG) o.geometry.dispose(); }); }
+  const dr = buildDragon(Math.floor(Math.random() * DRAGON_COLORS.length));
+  const a = Math.random() * Math.PI * 2, d = 180 + Math.random() * 80;
+  dr.c.set(pos.x + Math.cos(a) * d, 0, pos.z + Math.sin(a) * d);
+  dr.ang = Math.random() * 6.28; dr.alive = true; dr.hp = DRAGON_HP; dr.g.visible = dr.bar.visible = true;
+  dr.g.position.set(dr.c.x, 70, dr.c.z);
+  dragons.push(dr);
+  toast('レアモンスター ' + dr.name + 'が あらわれた！');
+}
+let dragonT = 40 + Math.random() * 40;
+const drT = new T.Vector3(), drV = new T.Vector3();
+function dragonAlt(x, z) {
+  let m = 0; const i0 = Math.round(x / CELL), j0 = Math.round(z / CELL);
+  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const b = bld(i, j); if (!b.park) m = Math.max(m, b.h); m = Math.max(m, mtnH(i * CELL, j * CELL)); }
+  return m + 18;
+}
+const dragonDist = (dr, p) => Math.max(0, dr.g.position.distanceTo(p) - 4);
+function hitDragon(dr, n, at) {
+  dr.hp -= n; dr.flash = 0.15;
+  for (let k = 0; k < 6; k++) emitFx('spark', at || dr.g.position);
+  if (dr.hp <= 0) {
+    dr.alive = false; dr.g.visible = dr.bar.visible = false;
+    for (let k = 0; k < 4; k++) burst(tmp3.copy(dr.g.position).addScaledVector(UP, k * 2), [DRAGON_COLORS[0][1], 0xffd23a, 0xffffff], 20, 32);
+    save.gold += 300; save.items.crystal += 3; save.items.core += 2; score += 30; kills++; if (score > save.best) save.best = score;
+    // ほうしゅうに 「りゅうの」ぶきを ひとつ
+    const cand = WTYPES.map(t => 'w_' + t.id + '_8').filter(id => !save.owned.includes(id));
+    let msg = dr.name + 'を たおした！ +300ゴールド けっしょう×3 コア×2';
+    if (cand.length) { const id = cand[Math.floor(Math.random() * cand.length)]; save.owned.push(id); msg += ' ' + WEAPONS[id].name + 'を てにいれた！'; }
+    persist(); toast(msg);
+    dragonT = 90 + Math.random() * 60;
+  }
+}
+function updateDragons(dt, now) {
+  if (LAB) return;
+  const dr = dragons[0];
+  if (!dr || !dr.alive) { dragonT -= dt; if (dragonT <= 0) spawnDragon(); return; }
+  const p = dr.g.position, me = tmp.copy(pos).addScaledVector(UP, 1);
+  const dpl = Math.hypot(p.x - pos.x, p.z - pos.z);
+  if (dpl > 600) { dr.alive = false; dr.g.visible = dr.bar.visible = false; dragonT = 20; return; }
+  // プレイヤーの まわりを おおきく まわって とぶ
+  dr.c.x += (pos.x - dr.c.x) * Math.min(1, dt * 0.35); dr.c.z += (pos.z - dr.c.z) * Math.min(1, dt * 0.35);
+  dr.ang += dt * 0.45;
+  const R = 38, alt = Math.max(dragonAlt(p.x, p.z), pos.y + 12 + Math.sin(now / 1500) * 6);
+  drT.set(dr.c.x + Math.cos(dr.ang) * R, alt, dr.c.z + Math.sin(dr.ang) * R);
+  drV.copy(drT).sub(p); const dl = drV.length();
+  if (dl > 0.1) { drV.multiplyScalar(Math.min(26, dl * 1.5) / dl); p.addScaledVector(drV, dt); }
+  dr.g.lookAt(tmp2.copy(p).add(drV));
+  dr.ph += dt * 4;
+  for (const [k, w] of dr.wings.entries()) w.rotation.z = Math.sin(dr.ph) * 0.6 * (k ? -1 : 1);
+  // ひのたまを はく
+  dr.fire -= dt;
+  const dm = p.distanceTo(me);
+  if (dm < 100 && dr.fire <= 0) {
+    dr.fire = 2.5 + Math.random() * 1.5;
+    const dir = tmp2.copy(me).sub(p).normalize();
+    for (const a of [-0.12, 0, 0.12]) {
+      let b = bullets.find(o => o.life <= 0);
+      if (!b) { b = { m: new T.Mesh(bulGeo, bulMat), v: new T.Vector3(), life: 0 }; b.m.add(new T.Mesh(haloGeo, haloMat)); scene.add(b.m); bullets.push(b); }
+      b.m.position.copy(p); b.v.copy(dir).applyAxisAngle(UP, a).multiplyScalar(30); b.life = 4; b.m.visible = true;
+    }
+    for (let k = 0; k < 8; k++) emitFx('fire', p);
+  }
+  // ぶつかったら いたい
+  if (dragonDist(dr, me) < 0.5) hurt(p);
+  // こちらの こうげき
+  const d = dragonDist(dr, me);
+  const reach = (slashKind === 'thrust' ? W.radius + 2 : W.radius) + 1;
+  if (slashT > 0 && d < reach && dr.hitBy !== slashId) { dr.hitBy = slashId; hitDragon(dr, W.dmg, me); }
+  else if (atkT > 0 && atkTarget === dr && d < 3) {
+    atkT = 0; atkTarget = null;
+    tmp3.set(pos.x - p.x, 0, pos.z - p.z); const hl = tmp3.length() || 1;
+    vel.set(tmp3.x / hl * 9, 15, tmp3.z / hl * 9); grounded = false; hoverT = 0.25; airFlip = 0.45;
+    startSlash(true); dr.hitBy = slashId; hitDragon(dr, W.dmg, me);
+  }
+  if (!dr.alive) return;
+  if (dr.flash > 0) { dr.flash -= dt; for (const m of dr.mats) m.emissive.setRGB(0.8, 0.8, 0.8); } else for (const m of dr.mats) m.emissive.setRGB(0, 0, 0);
+  dr.bar.position.copy(p).y += 6; dr.bar.quaternion.copy(camera.quaternion);
+  dr.fg.scale.x = 8 * Math.max(0, dr.hp) / DRAGON_HP;
+}
 function spawnGiant(gi) {
   gi.gen++;
   applyGiantVariant(gi, Math.floor(Math.random() * GIANT_KINDS)); // まいかい ちがう しゅるい
@@ -2048,6 +2172,7 @@ function explode(p, r, dmg) {
   for (let k = 0; k < 12; k++) emitFx('fire', p);
   for (const e of enemies) if (e.alive && e.g.position.distanceTo(p) < r) damage(e, dmg);
   for (const gi of giants) if (gi.alive && giantDist(gi, p) < r) hitGiant(gi, dmg, null);
+  for (const dr of dragons) if (dr.alive && dragonDist(dr, p) < r) hitDragon(dr, dmg, null);
   for (const c of crates) if (c.g.visible && c.g.position.distanceTo(p) < r) openCrate(c);
 }
 let shootT = 0, shootCD = 0, shootFace = 0;
@@ -2060,7 +2185,7 @@ function shoot(target) {
     if (aimOK) target = aimPt;
     else {
       let bd = 140, be = null;
-      for (const e of [...enemies, ...giants]) {
+      for (const e of [...enemies, ...giants, ...dragons]) {
         if (!e.alive) continue;
         tmp3.copy(tpos(e)).sub(camera.position);
         const d = tmp3.length();
@@ -2095,6 +2220,7 @@ function updateShots(dt) {
       let hit = insideBld(p) || p.y < Math.max(0, mtnH(p.x, p.z)) || s.life <= 0;
       for (const e of enemies) if (e.alive && p.distanceTo(e.g.position) < 2.6) hit = true;
       for (const gi of giants) if (gi.alive && giantDist(gi, p) < 3.2) hit = true;
+      for (const dr of dragons) if (dr.alive && dragonDist(dr, p) < 1.5) hit = true;
       if (hit) { s.life = 0; explode(p.clone(), s.blast, s.dmg); }
       if (s.life <= 0) s.m.visible = false;
       continue;
@@ -2103,6 +2229,7 @@ function updateShots(dt) {
       if (e.alive && p.distanceTo(e.g.position) < 2.4) { s.life = 0; for (let k = 0; k < 5; k++) emitFx('spark', p); damage(e, s.dmg); break; }
     }
     if (s.life > 0) for (const gi of giants) if (gi.alive && giantDist(gi, p) < 3) { s.life = 0; hitGiant(gi, s.dmg, p); break; }
+    if (s.life > 0) for (const dr of dragons) if (dr.alive && dragonDist(dr, p) < 1) { s.life = 0; hitDragon(dr, s.dmg, p); break; }
     if (s.life > 0) for (const c of crates) if (c.g.visible && p.distanceTo(c.g.position) < 1.8) { s.life = 0; openCrate(c); break; }
     if (s.life > 0 && (insideBld(p) || p.y < 0)) s.life = 0;
     if (s.life <= 0) s.m.visible = false;
@@ -2172,10 +2299,10 @@ function attack() {
   // がめんに みえている てき（ほかの ビルに かくれていない）の なかで いちばん ちかい てきへ じどうで とんでいく
   let bestE = null, bd = ATK_RANGE;
   const o = tmp2.copy(pos).addScaledVector(UP, 1);
-  for (const e of [...enemies, ...giants]) {
+  for (const e of [...enemies, ...giants, ...dragons]) {
     if (!e.alive) continue;
     const tp = tpos(e);
-    const d = e.isGiant ? giantDist(e, o) : o.distanceTo(tp);
+    const d = e.isGiant ? giantDist(e, o) : e.isDragon ? dragonDist(e, o) : o.distanceTo(tp);
     if (d >= bd) continue;
     if (d > W.radius && !onScreen(tp)) continue;
     bd = d; bestE = e;
@@ -2777,7 +2904,7 @@ function renderPanel() {
     }
     h += '<div class="sec">もっている そざい</div><div class="ds">' + ['scrap', 'wing', 'core', 'crystal'].map(k => `${ITEMS[k].name}×${save.items[k]}`).join('　') + '</div>';
   } else if (panelKind === 'map') {
-    h = '<canvas id="bigMap" width="640" height="640"></canvas><div class="legend"><span><i style="background:#fff"></i>じぶん</span><span><i style="background:#3effa0"></i>ショップ</span><span><i style="background:#ff8a3a"></i>こうぼう</span><span><i style="background:#ff5a5a"></i>てき</span><span><i style="background:#ff3a6a"></i>きょじん</span><span><i style="background:#4fd1ff"></i>なかま</span><span><i style="background:#7ff0ff"></i>アイテムボックス</span><span><i style="background:#d77bff"></i>おちている ぶき</span><span><i style="background:#6aa84a"></i>こうえん</span><span><i style="background:#3a7bd5"></i>うみ</span><span><i style="background:#8a8178"></i>やま</span><span><i style="background:#d8c3a0"></i>いえ</span></div>';
+    h = '<canvas id="bigMap" width="640" height="640"></canvas><div class="legend"><span><i style="background:#fff"></i>じぶん</span><span><i style="background:#3effa0"></i>ショップ</span><span><i style="background:#ff8a3a"></i>こうぼう</span><span><i style="background:#ff5a5a"></i>てき</span><span><i style="background:#ff3a6a"></i>きょじん</span><span><i style="background:#ffb000"></i>ドラゴン</span><span><i style="background:#4fd1ff"></i>なかま</span><span><i style="background:#7ff0ff"></i>アイテムボックス</span><span><i style="background:#d77bff"></i>おちている ぶき</span><span><i style="background:#6aa84a"></i>こうえん</span><span><i style="background:#3a7bd5"></i>うみ</span><span><i style="background:#8a8178"></i>やま</span><span><i style="background:#d8c3a0"></i>いえ</span></div>';
   }
   pbody.innerHTML = h;
   if (panelKind === 'map') drawMap($('bigMap'), 11);
@@ -2849,6 +2976,7 @@ function drawMap(cv, range) {
   for (const c of crates) if (c.g.visible) dot(c.g.position.x, c.g.position.z, 2.4 * rr, '#7ff0ff');
   for (const pk of pickups) if (pk.alive) dot(pk.g.position.x, pk.g.position.z, 3.2 * rr, '#d77bff');
   for (const gi of giants) if (gi.alive) dot(gi.g.position.x, gi.g.position.z, 5 * rr, '#ff3a6a');
+  for (const dr of dragons) if (dr.alive) dot(dr.g.position.x, dr.g.position.z, 6 * rr, '#ffb000');
   for (const a of coop.avatars.values()) dot(a.cur.x, a.cur.z, 3.4 * rr, '#4fd1ff');
   for (const e of enemies) if (e.alive) dot(e.g.position.x, e.g.position.z, (e.type === 'armor' ? 3.4 : 2.6) * rr, e.T.col);
   // 自分
@@ -2882,6 +3010,27 @@ function applyQuality() {
 }
 
 // ============ 物理 ============
+// ---- たかい ところからの ちゃくち：こしの ガスを ふかして しょうげきを けす ----
+let landT = 0;
+function floorBelow() {
+  const b = bld(Math.round(pos.x / CELL), Math.round(pos.z / CELL));
+  if (!b.park && Math.abs(pos.x - b.x) < b.hw + RAD && Math.abs(pos.z - b.z) < b.hd + RAD && pos.y >= b.h - 0.5) return b.h;
+  return Math.max(0, mtnH(pos.x, pos.z));
+}
+function gasBrake(dt) {
+  if (attached || stopped || vel.y > -16 || gas <= 0) return;
+  const h = pos.y - floorBelow();
+  if (h <= 0 || h > -vel.y * 0.45 + 2) return; // じめんが ちかく なったら
+  vel.y = Math.min(-8, vel.y + 75 * dt); // ガスで ブレーキ
+  gas = Math.max(0, gas - 6 * dt);
+  if (Math.random() < 0.7) emitFx('gas', tmp3.copy(pos).addScaledVector(UP, 0.9).addScaledVector(side, (Math.random() < 0.5 ? -0.2 : 0.2)));
+}
+function onLand(vy) {
+  if (vy > -12) return;
+  landT = 0.3; // ひざを まげて ちゃくち
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; emitFx('gas', tmp3.set(pos.x + Math.cos(a) * 0.6, pos.y + 0.2, pos.z + Math.sin(a) * 0.6)); }
+  if (vy < -30 && gas <= 0) { hurt(null); toast('ガスが なくて ちゃくちに しっぱい！'); } // ガスが ないと けがを する
+}
 function step(dt) {
   let jx = joy.x, jy = joy.y;
   if (keys.has('KeyW')) jy += 1;
@@ -2928,6 +3077,7 @@ function step(dt) {
     // スローモーション中はふわっとゆっくり落ちる
     const floaty = slowT > 0 && !attached;
     vel.y -= G * (floaty ? 0.15 : !attached && nearGiant ? 0.4 : 1) * dt; // きょじんの ちかくは ふわっと（くうちゅうせんを つづけやすく）
+    gasBrake(dt);
     if (floaty) vel.y = Math.max(vel.y, -5);
     // こしの ガスで すこしだけ くうちゅうで むきを かえられる（スティック）
     vel.addScaledVector(fwd, jy * 5 * dt);
@@ -3007,8 +3157,9 @@ function step(dt) {
       else if (anchor.y < pos.y - 1) release(false);
     }
   }
-  const preSpd = vel.length(), pvx = vel.x, pvz = vel.z;
+  const preSpd = vel.length(), pvx = vel.x, pvz = vel.z, pvy = vel.y, wasG = grounded;
   collide();
+  if (grounded && !wasG) onLand(pvy);
   // スイングや くうちゅうで いきおいよく かべに ぶつかったら、とまらずに かべを はしる（ほんけふう）
   // ビルに ぶつかったら：いきおいが あれば、すすむ むきへ かべを よこに はしる
   if (hitWall && !grounded && !stopped && Math.hypot(pvx, pvz) > 6 && pos.y < hitWall.b.h - 1) { startWallRun(hitWall, pvx, pvz); return; }
@@ -3318,6 +3469,7 @@ function animateHero(dt, now) {
     j.rotation.x += (t[0] - j.rotation.x) * k; j.rotation.y += (t[1] - j.rotation.y) * k; j.rotation.z += (t[2] - j.rotation.z) * k;
   }
   body.rotation.x += (lean - body.rotation.x) * k;
+  if (grounded && landT > 0) bob -= 0.35 * (landT / 0.3); // ちゃくちの ひざの まげ
   body.position.y += (0.95 + bob - body.position.y) * k;
   thL.position.y = thR.position.y = body.position.y - 0.02; // こしを おとすと あしの つけねも さがる
   if (swordR) swordR.rotation.x = swordDown ? -Math.PI / 2 : swordRest !== null ? swordRest : 0;
@@ -3490,7 +3642,8 @@ function frame(now) {
     if (running) updateFoes(wdt, now);
     if (running) updateGiants(wdt, now);
     updateShots(fdt); updatePickups(fdt, now);
-    shootT -= dt; shootCD -= dt;
+    shootT -= dt; shootCD -= dt; landT -= dt;
+    if (running) updateDragons(wdt, now);
   }
   if (!paused) updateWorld(act ? wdt : dt * 0.5, now);
   const ni = Math.round(pos.x / CELL), nj = Math.round(pos.z / CELL);
