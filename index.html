@@ -3156,7 +3156,7 @@ function step(dt) {
     if (pos.y > ceil) vel.y = Math.min(vel.y, 0) - 30 * dt;
     else if (pos.y > ceil - 10 && vel.y > 0) vel.y *= Math.max(0, 1 - (pos.y - (ceil - 10)) / 10 * 8 * dt);
   }
-  if (!grounded && !climbing && !(attached && spiderOn)) avoidObstacles(dt); // ふりこの うごきを みださない
+  // （ひくい ビルを じどうで とびこえる ジャンプは やめた：おくじょうに ちゃくちする ときに かってに はねて しまうため）
   pos.addScaledVector(vel, dt);
   if (attached) {
     if (anchorGiant) {
