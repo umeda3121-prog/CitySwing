@@ -2901,6 +2901,12 @@ function pay(cost) { for (const [k, n] of Object.entries(cost)) { if (k === 'gol
 const wStat = w => `こうげきりょく ${w.dmg}・${w.kind ? 'とびどうぐ（れんしゃ ' + w.rate + 'びょう）' : 'はんい ' + w.radius + 'メートル'}・${w.note}`;
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const heartPrice = () => 250 + (save.maxHp - 5) * 150;
+// ぶきの ならびじゅん：しゅうしょくご（てつの・はがねの・…・でんせつの）の じゅん → その なかで かたちの じゅん
+const W_TYPE_IDX = Object.fromEntries(WTYPES.map((t, i) => [t.id, i]));
+function sortWeapons(ids) {
+  const key = id => { const w = WEAPONS[id]; return w && w.wtype ? [1, w.tier, W_TYPE_IDX[w.wtype]] : [0, 0, 0]; }; // はじめから ある ぶきは さきに
+  return ids.filter(id => WEAPONS[id]).map((id, i) => [id, key(id), i]).sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1] || a[1][2] - b[1][2] || a[2] - b[2]).map(e => e[0]);
+}
 function renderPanel() {
   let h = `<div class="row"><div class="grow"><span class="nm">おかね</span></div><div class="ct gold">${save.gold} ゴールド</div></div>`;
   if (panelKind === 'bag') {
@@ -2910,7 +2916,7 @@ function renderPanel() {
     h += '<div class="sec">そざい</div>';
     for (const k of ['scrap', 'wing', 'core', 'crystal']) h += `<div class="row"><div class="grow"><div class="nm">${ITEMS[k].name}</div><div class="ds">${ITEMS[k].desc}</div></div><div class="ct">×${save.items[k]}</div></div>`;
     h += '<div class="sec">ぶき</div>';
-    for (const id of save.owned) { const w = WEAPONS[id]; if (!w) continue; h += `<div class="row"><div class="grow"><div class="nm">${w.name}</div><div class="ds">${wStat(w)}</div></div><button class="pbtn ${id === save.weapon ? 'alt' : ''}" data-a="equip" data-k="${id}" ${id === save.weapon ? 'disabled' : ''}>${id === save.weapon ? 'そうびちゅう' : 'そうびする'}</button></div>`; }
+    for (const id of sortWeapons(save.owned)) { const w = WEAPONS[id]; if (!w) continue; h += `<div class="row"><div class="grow"><div class="nm">${w.name}</div><div class="ds">${wStat(w)}</div></div><button class="pbtn ${id === save.weapon ? 'alt' : ''}" data-a="equip" data-k="${id}" ${id === save.weapon ? 'disabled' : ''}>${id === save.weapon ? 'そうびちゅう' : 'そうびする'}</button></div>`; }
     h += '<div class="sec">きょうりょくプレイ</div>';
     if (coop.claudeRoom) h += '<div class="row"><div class="grow"><div class="ds">この ページを ひらいている なかまと じどうで つながります</div></div></div>';
     else if (inClaude) h += '<div class="row"><div class="grow"><div class="ds">claude.ai に ログインして この ページを ひらいている なかまと つながります（ルームコードは てもとの ファイルで つかえます）</div></div></div>';
@@ -2937,7 +2943,7 @@ function renderPanel() {
     h += '<div class="sec">そざいと おかねで ぶきを つくる</div>';
     const tabs = [['all', 'ぜんぶ'], ['own', 'もっている'], ...WTYPES.map(t => [t.id, t.n])];
     h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + tabs.map(([k, n]) => `<button class="pbtn ${forgeTab === k ? '' : 'alt'}" style="min-height:36px;font-size:13px;padding:0 10px" data-a="ftab" data-k="${k}">${n}</button>`).join('') + '</div>';
-    for (const id in WEAPONS) {
+    for (const id of sortWeapons(Object.keys(WEAPONS))) {
       const w = WEAPONS[id], own = save.owned.includes(id);
       if (forgeTab === 'own' ? !own : forgeTab !== 'all' && w.wtype !== forgeTab) continue;
       if (forgeTab === 'all' && w.wtype && !own && w.tier > 0 && !save.owned.includes('w_' + w.wtype + '_' + (w.tier - 1)) && !canPay(w.cost)) continue; // ぜんぶ：てが とどく ものだけ（たくさん ありすぎない ように）
