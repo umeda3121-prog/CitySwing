@@ -1683,6 +1683,8 @@ function spawnPickup(pk) {
     if (b.type === 'tower' && b.h < 120 && Math.random() < 0.5) { x = b.x + (Math.random() - 0.5) * (b.hw * 2 - 6); z = b.z + (Math.random() - 0.5) * (b.hd * 2 - 6); y = b.h; }
     else { const sd = Math.random() < 0.5 ? 1 : -1, t = (Math.random() - 0.5) * 30; if (Math.random() < 0.5) { x = b.x + t; z = b.z + sd * (CELL / 2 - 6); } else { x = b.x + sd * (CELL / 2 - 6); z = b.z + t; } y = 0; }
     if (Math.hypot(x - pos.x, z - pos.z) < 60) continue;
+    if (isSea(x, z)) continue;
+    if (y === 0) { const mh = mtnH(x, z); if (mh > 0) y = mh + 1.2; } // やまの しゃめんでは じめんより すこし うえに おく（めりこまない）
     pk.g.position.set(x, y, z); pk.g.visible = true; pk.alive = true;
     return;
   }
@@ -2393,6 +2395,8 @@ function spawnCrate(c) {
       y = 0.7;
     }
     if (Math.hypot(x - pos.x, z - pos.z) < 30) continue;
+    if (isSea(x, z)) continue;
+    if (y === 0.7) { const mh = mtnH(x, z); if (mh > 0) y = mh + 1.9; } // やまの しゃめんでは じめんより すこし うえに おく（めりこまない）
     c.g.position.set(x, y, z); c.g.visible = true;
     return;
   }
