@@ -2266,7 +2266,7 @@ function updateShots(dt) {
     if (s.life <= 0) s.m.visible = false;
   }
 }
-const ATK_RANGE = 150, ATK_SPEED = 42;
+const ATK_RANGE = 150, ATK_SPEED = 42, atkD = new T.Vector3();
 const osV = new T.Vector3(), osD = new T.Vector3();
 function onScreen(p) {
   // がめんの なかに うつっていて、ビルや やまに かくれていないか
@@ -2335,7 +2335,7 @@ function attack() {
     const tp = tpos(e);
     const d = e.isGiant ? giantDist(e, o) : e.isDragon ? dragonDist(e, o) : o.distanceTo(tp);
     if (d >= bd) continue;
-    if (d > W.radius && !onScreen(tp)) continue;
+    if (d > W.radius) { atkD.copy(tp).sub(o); const dl = atkD.length(); if (dl > 2 && rayHit(o, atkD.divideScalar(dl), dl - 3) > 0) continue; } // うしろでも、ビルに かくれて いなければ ねらう
     bd = d; bestE = e;
   }
   if (bestE && bd > W.radius) {
@@ -2516,7 +2516,7 @@ gl.addEventListener('pointerdown', e => {
 gl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
   { const a = -(e.clientX - lx) * 0.006; yaw += a; if (running && !paused) turnTravel(a); }
-  camPitch = clamp(camPitch + (e.clientY - ly) * 0.004, -0.75, 1.2);
+  camPitch = clamp(camPitch + (e.clientY - ly) * 0.004, PITCH_MIN, 1.2);
   lx = e.clientX; ly = e.clientY;
 });
 gl.addEventListener('pointerup', e => {
@@ -2675,6 +2675,14 @@ function giantZipStep(dt) {
   collide();
   if (grounded) grounded = false;
 }
+function atkCam(dt) {
+  // とびかかって いる あいだは カメラを あいての ほうへ むける（ゆびで うごかして いる ときは しない）
+  if (!(atkT > 0 && atkTarget && atkTarget.alive) || lookId !== null) return;
+  const tp = tpos(atkTarget), dx = tp.x - pos.x, dz = tp.z - pos.z;
+  if (Math.hypot(dx, dz) < 2) return;
+  let d = Math.atan2(-dx, -dz) - yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  yaw += d * (1 - Math.exp(-dt * 6));
+}
 function lockOnCam(dt) {
   // きょじんに ちゅうもく：カメラを きょじんの あたまの ほうへ むけつづける（ゆびで うごかしている あいだは しない）
   const gi = lockGiant;
@@ -2687,7 +2695,7 @@ function lockOnCam(dt) {
   const k = 1 - Math.exp(-dt * 5);
   yaw += d * k;
   const elev = Math.atan2(gi.g.position.y + gi.H * 0.8 - (pos.y + 1), hd);
-  camPitch += (clamp(0.2 - elev * 0.8, -0.75, 1.2) - camPitch) * k;
+  camPitch += (clamp(0.2 - elev * 0.8, PITCH_MIN, 1.2) - camPitch) * k;
 }
 const anchorOff = new T.Vector3();
 function spiderBuildingPoint(body, ideal, dirF) {
@@ -3198,7 +3206,6 @@ function step(dt) {
   if (grounded && !wasG) onLand(pvy);
   // スイングや くうちゅうで いきおいよく かべに ぶつかったら、とまらずに かべを はしる（ほんけふう）
   // ビルに ぶつかったら：いきおいが あれば、すすむ むきへ かべを よこに はしる
-  if (hitWall && !grounded && !stopped && Math.hypot(pvx, pvz) > 6 && pos.y < hitWall.b.h - 1) { startWallRun(hitWall, pvx, pvz); return; }
   // おそい ときは いとが はなれて おちる（かべから すこし はねかえる）
   if (hitWall && !grounded && !stopped) {
     attached = false; spiderOn = false; tapSwingOn = false; wireHeld = false; wireEl.classList.remove('on');
@@ -3565,10 +3572,12 @@ const camPiv = new T.Vector3();
 const CAM_TRY = [[0, 0], [0.35, 0], [0.7, 0], [0.2, 0.5], [0.2, -0.5], [1.0, 0]];
 const camTry = new T.Vector3();
 let camOffP = 0, camOffY = 0;
+const camLook = new T.Vector3();
+const PITCH_MIN = -1.35; // みあげられる かくど（やく 77ど）
 let shake = 0;
 function addShake(a) { shake = Math.min(1, shake + a); }
 function updateCamera(dt) {
-  lockOnCam(dt);
+  lockOnCam(dt); atkCam(dt);
   // プレイヤーを いつも がめんの まんなかに（からだの まんなかを みる。ずらさない・おくれない）
   camRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
   camPiv.copy(pos).addScaledVector(UP, 1.1);
@@ -3577,7 +3586,7 @@ function updateCamera(dt) {
   // ビルに じゃまされて ちかく なりすぎる ときは、すこし うえや よこから みる（プレイヤーが かくれない ように）
   let bestCd = -1, bp = 0, by = 0;
   for (const [dp, dy] of CAM_TRY) {
-    const pt = clamp(camPitch + dp, -0.75, 1.35), yw = yaw + dy;
+    const pt = clamp(camPitch + dp, PITCH_MIN, 1.35), yw = yaw + dy;
     camTry.set(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt));
     const h = rayHit(pivot, camTry, dist), cd0 = h > 0 ? h - 0.6 : dist;
     if (cd0 > bestCd + 0.5) { bestCd = cd0; bp = dp; by = dy; }
@@ -3586,15 +3595,19 @@ function updateCamera(dt) {
   // ずらす かくどは なめらかに かえる
   const k = 1 - Math.exp(-dt * 6);
   camOffP += (bp - camOffP) * k; camOffY += (by - camOffY) * k;
-  const pt = clamp(camPitch + camOffP, -0.75, 1.35), yw = yaw + camOffY;
+  const pt = clamp(camPitch + camOffP, PITCH_MIN, 1.35), yw = yaw + camOffY;
   const dir = tmp3.set(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt));
   const hitT = rayHit(pivot, dir, dist);
   const cd = hitT > 0 ? Math.max(1.2, hitT - 0.6) : dist;
   const target = new T.Vector3().copy(pivot).addScaledVector(dir, cd);
-  target.y = Math.max(target.y, 0.5);
+  // じめんより したには いけない：みあげる ときは カメラが じめんに つかえる ぶん、みる むきを そらへ むける
+  const floorY = Math.max(0, mtnH(target.x, target.z)) + 0.5, under = floorY - target.y;
+  target.y = Math.max(target.y, floorY);
   if (!camInit) { camera.position.copy(target); camInit = true; }
   else camera.position.lerp(target, hitT > 0 ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
-  camera.lookAt(pivot); // カメラが すこし おくれても プレイヤーは まんなか
+  const up = clamp(under / 3, 0, 1);
+  if (up > 0) camera.lookAt(camLook.copy(pivot).addScaledVector(dir, -30 * up)); // そらを みる
+  else camera.lookAt(pivot); // カメラが すこし おくれても プレイヤーは まんなか
   if (shake > 0.002) { camera.rotateX((Math.random() - 0.5) * shake * 0.05); camera.rotateZ((Math.random() - 0.5) * shake * 0.04); shake *= Math.exp(-dt * 7); } else shake = 0; // ゆれ
   const fov = 66 + Math.min(8, vel.length() * 0.15);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
