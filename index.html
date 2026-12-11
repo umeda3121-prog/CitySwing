@@ -1108,7 +1108,7 @@ giants.forEach((g, i) => { g.idx = i; g.gen = 0; g.myGen = -1; g.myDmg = 0; g.re
 const tpos = t => t.isGiant ? t.chest() : t.g.position;
 // ============ レアモンスター：ドラゴン（ときどき ランダムに あらわれる） ============
 const DRAGON_COLORS = [['あかい', 0xb8322a, 0xf0c070, 0xffd23a], ['くろい', 0x24202a, 0x6a5a6a, 0xff3a3a], ['きんの', 0xd9a92e, 0xfff0b0, 0xffffff], ['あおい', 0x2a5ab8, 0xa8d8f0, 0x7ff7ff], ['みどりの', 0x3a7a3a, 0xd8e8a0, 0xd8ff6a], ['しろい', 0xe8e4dc, 0xb8b2a6, 0x4fd1ff]];
-const DRAGON_HP = 40;
+const DRAGON_HP = 40, DRAGON_REACH = 22;
 function buildDragon(ci) {
   const c = DRAGON_COLORS[ci];
   const skin = new T.MeshStandardMaterial({ color: c[1], roughness: 0.5, metalness: c[0] === 'きんの' ? 0.8 : 0.1 });
@@ -1192,7 +1192,7 @@ function updateDragons(dt, now) {
   // プレイヤーの まわりを おおきく まわって とぶ
   dr.c.x += (pos.x - dr.c.x) * Math.min(1, dt * 0.35); dr.c.z += (pos.z - dr.c.z) * Math.min(1, dt * 0.35);
   dr.ang += dt * 0.45;
-  const R = 38, alt = Math.max(dragonAlt(p.x, p.z), pos.y + 12 + Math.sin(now / 1500) * 6);
+  const R = 38, alt = Math.max(dragonAlt(p.x, p.z), 55, pos.y + 12) + Math.sin(now / 1500) * 6; // じめんからは とどかない たかさを とぶ
   drT.set(dr.c.x + Math.cos(dr.ang) * R, alt, dr.c.z + Math.sin(dr.ang) * R);
   drV.copy(drT).sub(p); const dl = drV.length();
   if (dl > 0.1) { drV.multiplyScalar(Math.min(26, dl * 1.5) / dl); p.addScaledVector(drV, dt); }
@@ -1699,7 +1699,7 @@ function updatePickups(dt, now) {
     const d = me.distanceTo(tmp2.copy(pk.g.position).addScaledVector(UP, 1.4));
     if (running && d < 2.8) {
       if (save.owned.includes(pk.id)) { save.gold += 100; toast(`${w.name}は もう もっている ― 100ゴールド`); }
-      else { save.owned.push(pk.id); equipWeapon(pk.id); toast(`${w.name}を ひろった！`); }
+      else { save.owned.push(pk.id); toast(`${w.name}を ひろった！（アイテムで そうびできる）`); }
       persist();
       for (let k = 0; k < 10; k++) emitFx('spark', pk.g.position);
       pk.alive = false; pk.g.visible = false; pk.t = 25;
@@ -2147,7 +2147,7 @@ function grabWall() {
   if (!running || paused || climbing || lastWallT <= 0 || !lastWall) return;
   const b = lastWall.b;
   const gap = lastWall.nx ? Math.abs(pos.x - (b.x + lastWall.nx * (b.hw + RAD))) : Math.abs(pos.z - (b.z + lastWall.nz * (b.hd + RAD)));
-  if (gap > 1.5 || pos.y >= b.h - 0.3) return;
+  if (gap > 3 || pos.y >= b.h - 0.3) return; // すこし はなれて いても かべに よせて つかまる
   if (attached) { attached = false; wireHeld = false; wireEl.classList.remove('on'); }
   atkT = 0; endStop(); startClimb(lastWall); lastWallT = 0;
 }
@@ -2335,6 +2335,7 @@ function attack() {
     const tp = tpos(e);
     const d = e.isGiant ? giantDist(e, o) : e.isDragon ? dragonDist(e, o) : o.distanceTo(tp);
     if (d >= bd) continue;
+    if (e.isDragon && tp.y - pos.y > DRAGON_REACH) continue; // ドラゴンは ビルの うえなど たかい ところから でないと とどかない
     if (d > W.radius) { atkD.copy(tp).sub(o); const dl = atkD.length(); if (dl > 2 && rayHit(o, atkD.divideScalar(dl), dl - 3) > 0) continue; } // うしろでも、ビルに かくれて いなければ ねらう
     bd = d; bestE = e;
   }
@@ -3209,11 +3210,12 @@ function step(dt) {
   // おそい ときは いとが はなれて おちる（かべから すこし はねかえる）
   if (hitWall && !grounded && !stopped) {
     attached = false; spiderOn = false; tapSwingOn = false; wireHeld = false; wireEl.classList.remove('on');
-    vel.x = hitWall.nx * 2; vel.z = hitWall.nz * 2; vel.y = Math.min(vel.y, 0);
+    vel.x = hitWall.nx * 0.6; vel.z = hitWall.nz * 0.6; vel.y = Math.min(vel.y, 0);
+    if (pos.y < hitWall.b.h - 0.6) { lastWall = hitWall; lastWallT = 1.2; } // この あいだに「はりつく」を おせば かべに つかまれる
     hoverT = 0; nearMissT = 0;
   }
   // 壁に触れたことだけ覚えておく（張り付くかはプレイヤーが決める）
-  if (hitWall && pos.y < hitWall.b.h - 0.6) { lastWall = hitWall; lastWallT = 0.6; }
+  if (hitWall && pos.y < hitWall.b.h - 0.6) { lastWall = hitWall; lastWallT = Math.max(lastWallT, 0.6); }
 }
 
 function updateFoes(dt0, now) {
